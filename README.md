@@ -199,10 +199,8 @@ VS Code with the project's `.venv` kernel, run it headless with
 
 ## 4. Video demonstration
 
-**▶ [Demo video](videos/README.md)** (about five minutes, hosted on YouTube; the link and a shot list are in
-`videos/README.md`). It starts the stack from a terminal, scores a real magnetogram through the dashboard, shows the
-scorer's logs and API, shows Grafana and Prometheus counting what just happened, and then breaks the system twice:
-a corrupt file and a stopped scorer.
+**▶ [Watch the demo video on YouTube](https://www.youtube.com/watch?v=CjmM2Otnamo)** (unlisted): a quick walkthrough of the system, starting it up with
+Docker and going through the dashboard and the Grafana monitoring dashboards.
 
 ## 5. Deployment strategy
 
@@ -269,8 +267,9 @@ raised are logged in [`experiments/results/m5/tests/`](experiments/results/m5/te
 
 Everything is in [`documentation/`](documentation):
 
-- **Project proposal** (AI System project proposal template) and the **milestone documents**
-- **Final project report** (IEEE conference format)
+- **Project proposal**, original and revised (AI System project proposal template): [`documentation/proposal/`](documentation/proposal)
+- **Milestone documents** (Milestones 2–4, and 5–6): [`documentation/milestones/`](documentation/milestones)
+- **Final project report** (IEEE conference format): [`SolarSentinel_Final_Report.pdf`](documentation/SolarSentinel_Final_Report.pdf)
 - **One-page summary** from the final presentation: [`SolarSentinel_one-pager.pdf`](documentation/SolarSentinel_one-pager.pdf)
 - **Final-test pre-registration:** [`final-test-preregistration.md`](documentation/final-test-preregistration.md)
 - **Figures:** experiment results, architecture diagram, dashboard screenshots
