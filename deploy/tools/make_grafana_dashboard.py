@@ -44,7 +44,7 @@ panels = [
      "fieldConfig": {"defaults": {"mappings": [{"type": "value", "options": {"0": {"text": "DOWN"}, "1": {"text": "UP"}}}],
                                   "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": None}, {"color": "green", "value": 1}]}}, "overrides": []},
      "options": {"colorMode": "background", "reduceOptions": {"calcs": ["lastNotNull"]}}},
-    ts("S1 data age (h, replay time)", sig("S1_data_age_h"), 0, 4, [mon["s1_data_age_h"]["trigger"]], "h",
+    ts("S1 data age (h, replay time)", sig("S1_data_age_h"), 0, 4, [mon["s1_data_age_h"]["trigger"]], "none",
        desc="Newest processed slot vs the replay clock. Trigger > 12 h: the dashboard shows STALE."),
     ts("S2 rejected share of batch", sig("S2_reject_share"), 8, 4, [mon["s2_input"]["max_reject_share"]], "percentunit"),
     ts("S2 |Br| vs training (30 d)", sig("S2_br_ratio_30d"), 16, 4, mon["s2_input"]["br_ratio_range"],
@@ -60,8 +60,44 @@ panels = [
     ts("Scorer requests by status", 'sum by (code) (rate(scorer_requests_total{endpoint=~"/v1/.*"}[1m]))', 0, 25, (), "reqps", "{{code}}", w=12),
     ts("Rejected inputs by reason", "sum by (reason) (rate(scorer_rejects_total[1m]))", 12, 25, (), "reqps", "{{reason}}", w=12),
 ]
+
+
+def since(sel: str, minutes: int = 15) -> str:
+    """Count over the last ``minutes`` that also sees series created inside the window. A labelled counter's first
+    increment creates its series at 1, which increase() and rate() never see (e.g. the first 'fits_unreadable'
+    reject), so: total now minus total ``minutes`` ago. A scorer restart resets the counters; clamp_min hides that."""
+    return f"clamp_min((sum({sel}) or vector(0)) - (sum({sel} offset {minutes}m) or vector(0)), 0)"
+
+
+def stat(title, expr, x, w, steps, desc="", unit="none"):
+    return {"type": "stat", "title": title, "description": desc, "datasource": DS, "gridPos": {"x": x, "y": 0, "w": w, "h": 4},
+            "targets": [{"refId": "A", "expr": expr, "datasource": DS}],
+            "fieldConfig": {"defaults": {"unit": unit, "decimals": 0, "thresholds": {"mode": "absolute", "steps": steps}}, "overrides": []},
+            "options": {"colorMode": "background", "graphMode": "area", "reduceOptions": {"calcs": ["lastNotNull"]}}}
+
+
+# Live-demo row on top ("Score a file" page and any other request): makes a single request visible at a glance.
+DEMO_ROW = 4
+for p in panels:
+    p["gridPos"]["y"] += DEMO_ROW
+blue = [{"color": "#1F60C4", "value": None}]
+panels = [
+    stat("Scored by the model (last 15 min)", since('scorer_requests_total{endpoint=~"/v1/score.*",code="200"}'), 0, 6, blue,
+         "Requests the scorer answered with a score, from the replay driver or the dashboard's 'Score a file' page."),
+    stat("Rejected by input checks (last 15 min)", since("scorer_rejects_total"), 6, 6,
+         [{"color": "green", "value": None}, {"color": "orange", "value": 1}],
+         "Inputs refused with a reason code (413 size, 422 validation). Nothing is scored for them."),
+    {"type": "table", "title": "Rejects by reason (since the scorer started)", "datasource": DS, "gridPos": {"x": 12, "y": 0, "w": 6, "h": 4},
+     "targets": [{"refId": "A", "expr": "sum by (reason) (scorer_rejects_total)", "instant": True, "format": "table", "datasource": DS}],
+     "transformations": [{"id": "organize", "options": {"excludeByName": {"Time": True}, "renameByName": {"reason": "Reason", "Value": "Count"}}}]},
+    stat("Mean time per request in the scorer, since start (ms)",
+         'sum(scorer_request_seconds_sum{endpoint=~"/v1/score.*"}) / sum(scorer_request_seconds_count{endpoint=~"/v1/score.*"}) * 1000',
+         18, 6, [{"color": "green", "value": None}, {"color": "red", "value": mon["s5_scorer"]["p95_ms"]}],
+         "Exact mean from the latency histogram's sum and count (a bucket-based p95 is too coarse for a few requests). "
+         "Target from S5: p95 under 100 ms per region.", unit="ms"),
+] + panels
 dash = {"uid": "solarsentinel", "title": "SolarSentinel monitoring", "tags": ["solarsentinel"], "timezone": "utc",
-        "schemaVersion": 39, "version": 1, "editable": False, "refresh": "5s", "time": {"from": "now-30m", "to": "now"},
+        "schemaVersion": 39, "version": 1, "editable": False, "refresh": "5s", "time": {"from": "now-15m", "to": "now"},
         "description": "Plan section 8: signals S1-S5 (replay time, from the replay driver) and the scorer's own metrics. "
                        "Red lines/areas are the triggers in configs/experiments.yaml m5.monitoring.",
         "panels": [dict(p, id=i + 1) for i, p in enumerate(panels)]}

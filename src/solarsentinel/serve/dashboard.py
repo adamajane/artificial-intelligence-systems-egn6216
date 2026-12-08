@@ -8,7 +8,8 @@ and "no NOAA regions on the disk". Status is never shown by colour alone (text +
 
 Settings: ``SOLARSENTINEL_STORE`` (SQLite path), ``SOLARSENTINEL_RUN`` (default run), ``SOLARSENTINEL_MODE``
 (probability | ranking; else the final-test verdict, else the run's mode), ``SOLARSENTINEL_READONLY=1`` (no feedback
-writes, e.g. on Cloud Run). URL: ``?run=``, ``?t=2017-09-05T12:00:00Z``, ``?harp=``, ``?scenario=stale|not_assessed``.
+writes, e.g. on Cloud Run), ``SCORER_URL`` and ``GRAFANA_URL`` (the "Score a file" page, which sends one uploaded
+SHARP Br FITS file to the scorer on demand and stores nothing). URL: ``?run=``, ``?t=2017-09-05T12:00:00Z``, ``?harp=``, ``?scenario=stale|not_assessed``.
 
 Run:
   SOLARSENTINEL_STORE=data/store/solarsentinel.db uv run streamlit run src/solarsentinel/serve/dashboard.py
@@ -19,6 +20,7 @@ from __future__ import annotations
 import html
 import json
 import os
+import re
 import sqlite3
 from pathlib import Path
 
@@ -28,9 +30,11 @@ import pandas as pd
 import streamlit as st
 
 from solarsentinel.config import data_root, load_config, load_experiments, repo_root
-from solarsentinel.serve import store
+from solarsentinel.serve import store, upload
 
 SWPC = "https://www.swpc.noaa.gov/"
+SCORER_URL = os.environ.get("SCORER_URL", "http://127.0.0.1:8000")  # "Score a file" page only; other pages read the store
+GRAFANA_URL = os.environ.get("GRAFANA_URL", "http://127.0.0.1:3000")
 OK_STATES = ("scored", "empty", "partial")
 REASONS = {
     "beyond_60deg": "more than 60° from disk centre: too close to the limb for a reliable forecast",
@@ -659,6 +663,141 @@ def about():
         "- **Base-rate shift:** flares were rarer in 2016–17 than in the training years; probabilities may run high.")
 
 
+def _md(s: str) -> str:
+    """Escape markdown in user-supplied text (file names)."""
+    return re.sub(r"([\\`*_{}\[\]()#+\-.!|<>~])", r"\\\1", str(s))
+
+
+def stored_record(harp: int, t_rec: str) -> pd.Series | None:
+    """The stored prediction for one SHARP record, preferring the final-test run. None if no run scored it."""
+    d = q("SELECT p.*, r.kind, r.args FROM predictions p JOIN runs r ON r.run_id = p.run_id WHERE p.harpnum = ? AND p.t_rec = ? "
+          "ORDER BY (r.kind = 'final') DESC, r.started_at DESC LIMIT 1", (int(harp), str(t_rec)))
+    return None if d.empty else d.iloc[0]
+
+
+def score_page():
+    """Live demo: one uploaded SHARP Br FITS file -> scorer (POST /v1/score/fits) -> answer. Stores nothing."""
+    st.session_state._page = "score"
+    S = init_state()
+    sidebar(S)
+    header(S)
+    st.title("Score a magnetogram now")
+    st.markdown("Drop one raw SHARP radial-field file from SDO/HMI (`*.Br.fits`, series `hmi.sharp_cea_720s`). The dashboard sends it "
+                "to the scoring service, which cuts it out with the same rules as the training data and runs the frozen model. "
+                "**Nothing is saved**: the stored runs, including the final test, stay as they are.")
+    up = st.file_uploader("SHARP Br FITS file", type=["fits"], accept_multiple_files=False)
+    if up is None:
+        st.caption("The region and the record time are read from the file's own header, so there is nothing to type.")
+        return
+    raw = up.getvalue()
+    meta, info, local = upload.record_meta(upload.fits_header(raw))
+    again = st.button("↻ Send this file again", help="Each send is a new request to the scorer, and shows up in Grafana.")
+    done = st.session_state.setdefault("_scored", {})
+    if up.file_id not in done or again:  # Streamlit reruns the page on every click: score each upload once, not per rerun
+        done[up.file_id] = None if local else upload.score_fits(SCORER_URL, raw, up.name, meta)
+    res = done[up.file_id]
+    harp = info.get("harpnum")
+    if isinstance(harp, int):
+        st.markdown(f"**File:** {_md(up.name)} · **Region:** {region_name(info.get('noaa_ar'), info.get('noaa_ars'))} (HARP {harp}) · "
+                    f"**Record (TAI):** {info.get('t_rec') or _md(info.get('t_rec_header'))}"
+                    + (f" · **HMI quality flag:** {hex(info['quality'])}" if isinstance(info.get("quality"), int) else ""))
+    else:
+        st.markdown(f"**File:** {_md(up.name)}")
+    if local:
+        state_box("nodata", f"<b>■ NOT SCORED.</b> {upload.explain(local)} Nothing was sent to the model. Expected: a SHARP "
+                            "<code>*.Br.fits</code> file as exported from JSOC.")
+        return
+    if not res.ok:
+        if res.status is None or res.status >= 500:
+            state_box("nodata", f"<b>■ NO DATA.</b> {upload.explain(res.reason)} There is no forecast for this file: this is "
+                                "<b>not</b> a forecast of 'no flare'.")
+            st.markdown(f"Monitoring sees this too: [Grafana]({GRAFANA_URL}) shows the scorer as DOWN, and the S5 alerts fire.")
+        else:
+            state_box("stale", f"<b>✋ REJECTED by the input checks</b> (HTTP {res.status}, reason <code>{html.escape(str(res.reason))}</code>). "
+                               f"{upload.explain(res.reason)} <b>Nothing was scored.</b>")
+            if res.body.get("detail"):
+                st.caption("Scorer detail: " + _md(str(res.body["detail"])[:300]))
+            st.markdown(f"This request is counted in monitoring: [Grafana]({GRAFANA_URL}) → *Rejected inputs (last 15 min)*.")
+        return
+
+    b = res.body
+    p, thr, prob = float(b["p"]), st.session_state.thr, S["mode"] == "probability"
+    alert, custom = p >= thr, abs(st.session_state.thr - S["thr0"]) > 1e-6
+    stored = stored_record(harp, b.get("t_rec") or info["t_rec"])
+    msg = f"<b>{'▲ ALERT' if alert else '— no alert'}</b> at the threshold {thr:.1%}{' (custom)' if custom else ''}"
+    if prob:
+        msg += f": chance of an ≥M1 flare within 24 h <b>{p:.1%}</b> ({natural(p)})"
+    msg += "."
+    if stored is not None:
+        others = q("SELECT p FROM predictions WHERE run_id = ? AND t_slot = ? AND harpnum != ?", (stored.run_id, stored.t_slot, int(harp)))
+        k, n = 1 + int((others.p > p).sum()), len(others) + 1
+        msg += (f"<br>Rank <b>{k} of {n}</b> assessed regions on the Sun at {fmt_t(stored.t_slot)} "
+                f"(the other regions from the stored run <code>{html.escape(str(stored.run_id))}</code>).")
+    state_box("alert" if alert else "ok", msg)
+    if not prob:
+        st.caption("Ranking mode: the probability check on the 2016–17 test failed, so only the alert and the rank are shown.")
+
+    split = json.loads(stored.args).get("split", "replay") if stored is not None and stored.args else "replay"
+    left, right = st.columns([1, 1.2])
+    with left:
+        img = cutout(split, int(harp), info["t_rec"])
+        if img is None and split != "val":
+            split, img = "val", cutout("val", int(harp), info["t_rec"])
+        if img is not None:
+            import matplotlib
+
+            matplotlib.use("Agg")
+            import matplotlib.pyplot as plt
+
+            fig, ax = plt.subplots(figsize=(3.6, 3.6))
+            im = ax.imshow(img.astype(np.float32), origin="lower", cmap="RdBu_r", vmin=-1000, vmax=1000)
+            ax.set_xticks([])
+            ax.set_yticks([])
+            fig.colorbar(im, ax=ax, fraction=0.046, label="Br (G): red = positive, blue = negative")
+            ax.set_title("Radial magnetic field (model input)", fontsize=9)
+            st.pyplot(fig)
+            plt.close(fig)
+            st.caption("The stored cutout of this record; the scorer cut its own from your file with the same rules.")
+        else:
+            st.caption("No stored cutout of this record to show (the scorer still cut and scored it from the file).")
+    with right:
+        if stored is not None:
+            same = (float(stored.p) >= thr) == alert
+            st.markdown(f"**{'Same answer as' if same else 'Different answer from'} the stored {html.escape(str(stored.kind))} run** "
+                        f"for this record ({'▲ ALERT' if float(stored.p) >= thr else '— no alert'}; the chance differs by "
+                        f"{abs(float(stored.p) - p) * 100:.2f} percentage points).")
+        a = assets()
+        o = obs_params(split)
+        rec = o[(o.HARPNUM == int(harp)) & (o.T_REC == info["t_rec"])] if len(o) else o
+        sm = a.get("small_region", {})
+        if sm and len(rec) and not pd.isna(rec.USFLUX.iloc[0]) and rec.USFLUX.iloc[0] <= sm["usflux_max"]:
+            state_box("nodata", f"<b>Small region.</b> In 2015 the model caught only <b>{sm['caught']} of {sm['n_flaring_snapshots']}</b> "
+                                f"flaring snapshots ({sm['recall']:.0%}) from regions this small, against {sm['other_terciles_recall']:.0%} "
+                                "for larger ones. Treat 'no alert' here with extra caution.")
+        ic = b.get("input_checks", {})
+        st.table(pd.DataFrame({"Field": ["Request ID", "Model bundle", "Time in the model (scorer)", "Round trip (upload, FITS decoding, model)",
+                                         "Original image size (px)", "Missing pixels (NaN share)", "Padding added (share)"],
+                               "Value": [b.get("request_id", "—"), str(b.get("bundle_id", ""))[:12], f"{b.get('latency_ms', float('nan')):.1f} ms",
+                                         f"{res.round_trip_ms:.0f} ms", " × ".join(str(v) for v in ic.get("orig_shape", [])) or "—",
+                                         f"{ic['nan_fraction']:.1%}" if "nan_fraction" in ic else "—",
+                                         f"{ic['pad_fraction']:.1%}" if "pad_fraction" in ic else "—"]}).set_index("Field"))
+        st.markdown(f"This request is counted in monitoring: [Grafana]({GRAFANA_URL}) → *Scored (last 15 min)*.")
+    if stored is not None:
+        out = q("SELECT label, flare_class, flare_peak_time FROM outcomes WHERE run_id = ? AND harpnum = ? AND t_slot = ?",
+                (stored.run_id, int(harp), stored.t_slot))
+        with st.expander("What actually happened in the next 24 hours"):
+            if out.empty:
+                st.markdown("Not known in the stored run.")
+            else:
+                cls, peak = out.flare_class.iloc[0], out.flare_peak_time.iloc[0]
+                if int(out.label.iloc[0]) == 1:
+                    st.markdown(f"**An ≥M1.0 flare.** Largest: **{cls}**, peak {fmt_t(peak)}.")
+                else:
+                    st.markdown("**No ≥M1.0 flare** from this region within 24 h" + (f" (largest flare: {cls})." if cls else "."))
+                st.caption("Classes are on NOAA's recalibrated GOES science scale, about 1.43× the operational classes reported at the "
+                           "time (for example, X13.3 on this scale is the X9.3 of 6 September 2017).")
+
+
 PAGES: dict = {}
 
 
@@ -667,6 +806,7 @@ def main():
     PAGES.update({"overview": st.Page(overview, title="Overview", url_path="overview", default=True),
                   "region": st.Page(region, title="Region detail", url_path="region"),
                   "tracking": st.Page(tracking, title="Tracking", url_path="tracking"),
+                  "score": st.Page(score_page, title="Score a file", url_path="score"),
                   "about": st.Page(about, title="About / model card", url_path="about")})
     st.navigation(list(PAGES.values())).run()
     ready(st.session_state.get("_page", ""))
