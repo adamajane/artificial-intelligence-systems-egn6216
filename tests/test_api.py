@@ -159,7 +159,10 @@ def test_fits_endpoint_matches_npy(client):
 
     idx = pd.read_parquet(storage.local_path(f"{cutouts_v2.pad_prefix()}/index.parquet"))
     r = idx[idx.fits_root == "full"].iloc[10]
-    raw = storage.local_path(fits_rel(prefix("sharp_br_full"), r.HARPNUM, r.T_REC)).read_bytes()
+    path = storage.local_path(fits_rel(prefix("sharp_br_full"), r.HARPNUM, r.T_REC))
+    if not path.exists():
+        pytest.skip("raw training FITS not on disk (full data mirror only); test_sample_fits covers a clean clone")
+    raw = path.read_bytes()
     meta = META | {"harpnum": int(r.HARPNUM), "t_rec": r.T_REC}
     a = client.post("/v1/score/fits", files={"fits": ("x.fits", raw, "application/fits")}, data={"meta": json.dumps(meta)})
     assert a.status_code == 200, a.text
@@ -167,6 +170,19 @@ def test_fits_endpoint_matches_npy(client):
     b = post(client, npy(np.asarray(x)), meta)
     assert abs(a.json()["p"] - b.json()["p"]) < 1e-9
     t = client.post("/v1/score/fits", files={"fits": ("x.fits", raw[: len(raw) // 3], "application/fits")}, data={"meta": json.dumps(meta)})
+    assert t.status_code == 422 and t.json()["reason"] == "fits_unreadable"
+
+
+def test_sample_fits(client):
+    """The committed samples/ through /v1/score/fits: AR 12673 before its X-class flares alerts; a truncated copy is refused."""
+    samples = repo_root() / "samples"
+    meta = {"harpnum": 7115, "t_rec": "2017.09.05_12:00:00_TAI", "quality": 0, "source": "test"}
+    good = (samples / "1_good_AR12673_2017-09-05_1200.Br.fits").read_bytes()
+    a = client.post("/v1/score/fits", files={"fits": ("x.fits", good, "application/fits")}, data={"meta": json.dumps(meta)})
+    assert a.status_code == 200, a.text
+    assert a.json()["alert"] is True
+    bad = (samples / "3_invalid_truncated.Br.fits").read_bytes()
+    t = client.post("/v1/score/fits", files={"fits": ("x.fits", bad, "application/fits")}, data={"meta": json.dumps(meta)})
     assert t.status_code == 422 and t.json()["reason"] == "fits_unreadable"
 
 

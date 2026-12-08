@@ -21,7 +21,7 @@ import pytest
 import requests
 
 from solarsentinel import storage
-from solarsentinel.config import load_experiments, prefix, repo_root
+from solarsentinel.config import load_experiments, repo_root
 
 pytestmark = pytest.mark.skipif(os.environ.get("SOLARSENTINEL_SYSTEM_TEST") != "1", reason="needs the running stack")
 URL = os.environ.get("SCORER_URL", "http://127.0.0.1:8000")
@@ -114,13 +114,9 @@ def test_malformed(body, meta, code, reason):
 def test_malformed_content_type_and_fits():
     r = requests.post(f"{URL}/v1/score", json={"x": 1}, timeout=10)
     assert r.status_code == 415
-    from solarsentinel.data import cutouts_v2
-    from solarsentinel.data.cutouts import fits_rel
-
-    idx = pd.read_parquet(storage.local_path(f"{cutouts_v2.pad_prefix()}/index.parquet"))
-    i = idx[idx.fits_root == "full"].iloc[0]
-    raw = storage.local_path(fits_rel(prefix("sharp_br_full"), i.HARPNUM, i.T_REC)).read_bytes()
-    ok = score(raw, META | {"harpnum": int(i.HARPNUM), "t_rec": i.T_REC}, field="fits", path="/v1/score/fits")
+    # a real SHARP Br FITS from the committed samples/, so this runs from a clean clone
+    raw = (repo_root() / "samples" / "1_good_AR12673_2017-09-05_1200.Br.fits").read_bytes()
+    ok = score(raw, META | {"harpnum": 7115, "t_rec": "2017.09.05_12:00:00_TAI"}, field="fits", path="/v1/score/fits")
     assert ok.status_code == 200
     bad = score(raw[: len(raw) // 4], META, field="fits", path="/v1/score/fits")
     assert bad.status_code == 422 and bad.json()["reason"] == "fits_unreadable"
