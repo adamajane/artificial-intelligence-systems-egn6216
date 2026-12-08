@@ -72,10 +72,10 @@ def test_scorer_unreachable_is_a_state_not_an_exception():
     assert not r.ok and r.status is None and r.reason.startswith("scorer_unreachable")
 
 
-DEMO = repo_root() / "data/demo_inputs"
+DEMO = repo_root() / "samples"
 
 
-@pytest.mark.skipif(not DEMO.exists(), reason="local demo inputs only")
+@pytest.mark.skipif(not DEMO.exists(), reason="samples/ missing")
 def test_real_demo_files():
     for f in sorted(Path(DEMO).glob("*.fits")):
         meta, _, why = upload.record_meta(upload.fits_header(f.read_bytes()))
