@@ -9,7 +9,7 @@ this folder holds everything it links to.
 | --- | --- | --- |
 | AI System project proposal (revised, Sept 2026) | `SolarSentinel_Proposal.pdf` | _to be added_ |
 | Milestone documents (system design, data pipeline, AI component, deployment and monitoring) | `milestones/` | _to be added_ |
-| Final project report (IEEE conference format) | `SolarSentinel_Final_Report.pdf` | _to be added_ |
+| Final project report (IEEE conference format, 11 pages) | [`SolarSentinel_Final_Report.pdf`](SolarSentinel_Final_Report.pdf) | included |
 | One-page project summary (final presentation, 1 Dec 2026) | [`SolarSentinel_one-pager.pdf`](SolarSentinel_one-pager.pdf) | included |
 
 ## Evidence
