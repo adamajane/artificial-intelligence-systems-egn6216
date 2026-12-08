@@ -12,7 +12,7 @@ this folder holds everything it links to.
 | Milestone 2: system design blueprint and project plan | [`milestones/Milestone2_Project_Plan_SolarSentinel.pdf`](milestones/Milestone2_Project_Plan_SolarSentinel.pdf) |
 | Milestone 3: data collection, pipeline and management | [`milestones/Milestone3_Data_Collection_SolarSentinel.pdf`](milestones/Milestone3_Data_Collection_SolarSentinel.pdf) |
 | Milestone 4: AI component and experimentation | [`milestones/Milestone4_AI_Component_and_Experimentation_SolarSentinel.pdf`](milestones/Milestone4_AI_Component_and_Experimentation_SolarSentinel.pdf) |
-| Milestones 5 and 6: deployment, testing and monitoring (final working document) | _to be added_ |
+| Milestones 5 and 6: deployment, testing and monitoring (final working document, 23 Nov 2026) | [`milestones/Milestones_5_6_Final_Working_Document_SolarSentinel.pdf`](milestones/Milestones_5_6_Final_Working_Document_SolarSentinel.pdf) |
 | Final project report (IEEE conference format, 11 pages) | [`SolarSentinel_Final_Report.pdf`](SolarSentinel_Final_Report.pdf) |
 | One-page project summary (final presentation, 1 Dec 2026) | [`SolarSentinel_one-pager.pdf`](SolarSentinel_one-pager.pdf) |
 
