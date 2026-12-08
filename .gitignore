@@ -17,3 +17,15 @@ data/*
 
 # Personal notes and reports (not part of the project)
 notes/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+*.pyc
+
+# Claude Code worktrees and local exports (not part of the project)
+.claude/
+Claude outputs/
+
+# Local dry-run experiment outputs (only full runs are kept)
+experiments/results/*_dryrun*
