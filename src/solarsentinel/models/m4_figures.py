@@ -1,4 +1,4 @@
-"""Milestone 4 figures for the Word document (PNG, 150 dpi, readable at half-page width): docs/figures/m4/."""
+"""Milestone 4 figures for the Word document (PNG, 150 dpi, readable at half-page width): documentation/figures/m4/."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ plt.rcParams.update({"font.size": 8, "axes.edgecolor": INK2, "axes.labelcolor": 
 
 
 def fig_dir() -> Path:
-    d = repo_root() / "docs" / "figures" / "m4"
+    d = repo_root() / "documentation" / "figures" / "m4"
     d.mkdir(parents=True, exist_ok=True)
     return d
 

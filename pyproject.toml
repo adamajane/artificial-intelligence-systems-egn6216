@@ -1,7 +1,7 @@
 [project]
 name = "solarsentinel"
 version = "0.1.0"
-description = "Add your description here"
+description = "SolarSentinel: 24-hour forecasts of M1.0+ solar flares per active region from SDO/HMI SHARP magnetograms, served as a replay dashboard with monitoring."
 readme = "README.md"
 authors = [
     { name = "adamajane", email = "adamajane@gmail.com" }
@@ -31,9 +31,6 @@ dependencies = [
     "uvicorn>=0.54.0",
     "xarray>=2026.9.0",
 ]
-
-[project.scripts]
-solarsentinel = "solarsentinel:main"
 
 [build-system]
 requires = ["uv_build>=0.12.19,<0.13.0"]

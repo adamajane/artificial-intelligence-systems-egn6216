@@ -1,4 +1,4 @@
-"""Final test evaluation (docs/4-milestone5-preregistration.md; plan sections 5 and 7).
+"""Final test evaluation (documentation/final-test-preregistration.md; plan sections 5 and 7).
 
 Reads the prediction store written by the deployed system (scorer API -> replay driver -> SQLite), never a notebook
 variable, and applies the pre-registered rules in ``m5.final_test`` (configs/experiments.yaml):
@@ -44,7 +44,7 @@ from solarsentinel.serve import store
 
 log = logging.getLogger(__name__)
 
-PREREG = "docs/4-milestone5-preregistration.md"
+PREREG = "documentation/final-test-preregistration.md"
 FROZEN = [PREREG, "configs/experiments.yaml", "src/solarsentinel/models/final_test.py"]
 OUTCOME_COLS = ["HARPNUM", "T_REC", "slot_time", "label", "label_class", "label_flux", "label_peak_time"]
 CONTEXT_COLS = ["HARPNUM", "T_REC", "slot_time", "t_rec_utc", "NOAA_AR", "NOAA_ARS", "USFLUX", "LON_FWT", "multi_noaa",
@@ -422,7 +422,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--run-id", required=True)
     ap.add_argument("--split", required=True, choices=["val", "replay"])
     ap.add_argument("--reason", help="replay only: logged with the label read")
-    ap.add_argument("--figures", type=Path, default=repo_root() / "docs/figures/m5")
+    ap.add_argument("--figures", type=Path, default=repo_root() / "documentation/figures/m5")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     df, integrity = frame(args.store, args.run_id, args.split, args.reason)

@@ -1,4 +1,4 @@
-"""Final-test evaluation (docs/4-milestone5-preregistration.md): label gate, store provenance, dev reproduction."""
+"""Final-test evaluation (documentation/final-test-preregistration.md): label gate, store provenance, dev reproduction."""
 
 from __future__ import annotations
 

@@ -50,10 +50,11 @@ services:
       SOLARSENTINEL_STORE: /app/data/store/solarsentinel.db
       SOLARSENTINEL_MODE: ${SOLARSENTINEL_MODE:-}
       SOLARSENTINEL_RUN: ${SOLARSENTINEL_RUN:-}
+      SCORER_URL: http://scorer:8000 # "Score a file" page: one uploaded FITS file -> scorer, on demand; nothing stored
       HOME: /tmp
     volumes: ["ss-data:/app/data"]
     ports: ["127.0.0.1:8501:8501"]
-    depends_on: [replay]
+    depends_on: [replay, scorer]
     restart: unless-stopped
 
   prometheus:

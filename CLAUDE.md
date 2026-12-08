@@ -6,16 +6,20 @@ deployment and monitoring.
 
 ## Where things are
 
-- `docs/1-data-pipeline-plan.md`: how the dataset is built (sources, labels, splits, build order).
-- `docs/4-milestone5-plan.md`: **current step** (Milestones 5–6: deployment, testing, monitoring). Read it before system work.
-- `docs/3-milestone4-plan.md`: previous step (Milestone 4, AI component and experiments).
-- `docs/2-model-experiment-plan.md`: First Model Exploration.
+- **Status:** finished (final submission, December 2026). The step plans that drove each session were removed in the
+  final cleanup and are readable at commit `4ba3f3b` under `docs/`; code comments still cite their sections.
+- `README.md`: how to run the system, what each part does, the data rules in short.
 - `configs/data.yaml`: every data rule. The single source of truth; code never hard-codes a rule.
-- `src/solarsentinel/`: the package (`data/` pipeline steps; `models/` for training and evaluation).
-- `playground.ipynb` (data exploration) and `training_experiments.ipynb` (experiments). Both read from the bucket.
+- `configs/experiments.yaml`: experiment, bundle, final-test, monitoring and deployment settings (sha256 pins).
+- `src/solarsentinel/`: the package (`data/` pipeline steps; `models/` training and evaluation; `serve/` the deployed
+  system).
+- `compose.yaml` + `deploy/`: the deployed stack (Dockerfiles, Prometheus, Grafana).
+- `documentation/`: reports, the final-test pre-registration (read by `models/final_test.py`), figures.
+- `samples/`: three SHARP Br FITS files used by the tests and the "Score a file" page.
+- `playground.ipynb`, `training_experiments.ipynb`, `milestone4_experiments.ipynb`. All read from the bucket.
 - `notes/`: The developer's private notes and work reports. **Gitignored on purpose; never commit it.**
-- Bucket `gs://solarsentinel_ai-systems-egn6216` (public read, us-east1): `raw/` → `interim/` → `processed/v1/`.
-  The local `data/` mirrors it and is never committed.
+- Bucket `gs://solarsentinel_ai-systems-egn6216` (public read, us-east1): `raw/` → `interim/` → `processed/v1/`, `v2/`;
+  `models/`. The local `data/` mirrors it and is never committed.
 
 ## Commands
 
@@ -43,7 +47,7 @@ uv run jupyter nbconvert --to notebook --execute --inplace <notebook>.ipynb   # 
    on validation; fit any learned preprocessing on train only; bootstrap confidence intervals over HARPs (snapshots
    of one region are correlated); `has_unattributed_mx` is a label-noise flag, never a model input.
 8. **Scripts are re-runnable:** finished work is skipped, interrupted downloads resume.
-9. **Numbers come from running code,** not estimates. Check results against the known values in the plans.
+9. **Numbers come from running code,** not estimates. Check results against the known values in the plans and `experiments/results/`.
 10. **Parallel agents** work in worktrees under `.claude/worktrees/`. List any left behind in the work report.
 
 ## Writing style (docs, notebooks, reports)
@@ -84,6 +88,6 @@ Keep it scannable: someone who wasn't watching should know in two minutes what c
 
 ## Maintaining this file
 
-Keep it short. Durable rules only; step-specific plans go in `docs/`. When a new standing rule comes up in a
+Keep it short. Durable rules only; step-specific plans go in a `docs/` folder while a step is active. When a new standing rule comes up in a
 session, propose the CLAUDE.md edit to the developer rather than making it silently. Update the "current step" pointer
 above when the active plan changes.
