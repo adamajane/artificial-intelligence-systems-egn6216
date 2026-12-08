@@ -1,6 +1,6 @@
 """Screenshots of the dashboard pages (plan 6.5 HR4: a greyscale screenshot of each page; walkthrough and test evidence).
 
-  uv run python deploy/tools/screens.py --url http://127.0.0.1:8501 --out docs/figures/m5/screens [--grey] [--query "t=...&scenario=stale"]
+  uv run python deploy/tools/screens.py --url http://127.0.0.1:8501 --out documentation/figures/m5/screens [--grey] [--query "t=...&scenario=stale"]
 """
 
 from __future__ import annotations

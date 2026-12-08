@@ -15,5 +15,8 @@ v1/
 *.ipynb
 .ipynb_checkpoints
 docs/
+documentation/
+samples/
+videos/
 tests/
 deploy/secrets/

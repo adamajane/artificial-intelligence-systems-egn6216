@@ -651,7 +651,7 @@ def about():
                     f"vs persistence {pr['persistence']['tss']:.3f}. Probability check (PR2): **{'passed' if p2 and p2['pass'] else 'failed'}**; "
                     f"display mode: **{fm['verdict']['display_mode']}**.")
     else:
-        st.markdown("_Not run yet: the test runs once, after its rules are pre-registered (docs/4-milestone5-preregistration.md)._")
+        st.markdown("_Not run yet: the test runs once, after its rules are pre-registered (documentation/final-test-preregistration.md)._")
     st.subheader("Known blind spots")
     sm = assets().get("small_region", {})
     st.markdown(

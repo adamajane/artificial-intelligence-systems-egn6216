@@ -16,7 +16,7 @@ Both outputs are rebuilt from scratch on every run. Then ``processed/v2/manifest
 sha256 per file, row counts, config hashes, code commit.
 
 Run:
-  uv run python -m solarsentinel.data.cutouts_v2 [--inspect docs/figures/m4/fig2_pad_vs_stretch.png]
+  uv run python -m solarsentinel.data.cutouts_v2 [--inspect documentation/figures/m4/fig2_pad_vs_stretch.png]
 """
 
 from __future__ import annotations

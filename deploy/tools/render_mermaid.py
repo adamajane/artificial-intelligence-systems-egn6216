@@ -1,6 +1,6 @@
 """Render a mermaid file to PNG with headless Chromium (Playwright) and mermaid 11.4.1 from jsDelivr.
 
-  uv run python deploy/tools/render_mermaid.py docs/figures/m5/architecture_v2.mmd docs/figures/m5/architecture_v2.png
+  uv run python deploy/tools/render_mermaid.py documentation/figures/m5/architecture_v2.mmd documentation/figures/m5/architecture_v2.png
 """
 
 import html
