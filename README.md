@@ -290,7 +290,7 @@ Everything is in [`documentation/`](documentation):
 
 ## 8. Version control practices
 
-- **History.** Over 40 commits from 5 October to 8 December 2026, one or more per project step, each with a message
+- **History.** Over 40 commits from 5 October to 9 December 2026, one or more per project step, each with a message
   saying what changed; the final cleanup was done on a branch and merged through pull requests.
 - **Branching.** `main` is the working line. Larger steps ran in separate git worktrees on their own branches and
   were merged once finished (for example `worktree-step4-cutouts` and `worktree-step5-playground`). Short steps were
