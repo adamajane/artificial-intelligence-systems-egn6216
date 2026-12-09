@@ -145,7 +145,7 @@ Prometheus and Grafana are not included this way.
 
 ```bash
 uv sync                                                     # creates .venv from uv.lock
-uv run python -m solarsentinel.serve.fetch bundle dev       # model + 2015 data into data/ (66 MB, sha256-checked)
+uv run python -m solarsentinel.serve.fetch bundle dev       # model + 2015 data into data/ (about 74 MB, sha256-checked)
 
 # terminal 1: the scorer
 uv run uvicorn solarsentinel.serve.api:app --host 127.0.0.1 --port 8000
@@ -169,7 +169,7 @@ All optional. Set them in the shell or in an untracked `.env` next to `compose.y
 | `FETCH_SETS`, `REPLAY_SPLIT` | `dev`, `val` | Which data to download and replay (`replay`, `replay` for 2016–17) |
 | `SLOT_SECONDS` | `0` | Wall-clock seconds per 6-hour slot; `2` gives a replay you can watch |
 | `REPLAY_EXTRA` | `--drop-uncut` | Extra driver flags, including fault switches: `--stall-after`, `--scale-br 2.0 --scale-from ...`, `--skip-slots`, `--corrupt-every N` |
-| `SOLARSENTINEL_MODE` | from the final test | `probability` or `ranking` |
+| `SOLARSENTINEL_MODE` | scorer: `probability`; dashboard: the mode the final test chose (`ranking`) | `probability` or `ranking`; setting it applies to both |
 | `GRAFANA_ADMIN_PASSWORD` | unset | Without it Grafana has no login at all (anonymous read-only) |
 | `JSOC_EMAIL` | unset | Only for rebuilding the dataset from JSOC (section "Data"); never needed to run the system |
 
@@ -180,9 +180,10 @@ uv run python -m solarsentinel.serve.fetch bundle dev       # if not done yet: t
 uv run pytest
 ```
 
-On a fresh clone this gives 41 passed and 15 skipped. Fourteen of the skipped tests check the deployed system and
-need a running stack; one compares against a raw training image that only the full data mirror has. To run the
-system tests against the Docker stack:
+On a fresh clone this gives 41 passed and 15 skipped. Thirteen of the skipped tests check the deployed system and
+need a running stack; one compares against a raw training image that only the full data mirror has; one needs the
+stretched cutouts from the Milestone 4 experiment (`processed/v2/experiments/m4/` in the bucket). To run the system
+tests against the Docker stack:
 
 ```bash
 mkdir -p data/store
@@ -199,8 +200,18 @@ VS Code with the project's `.venv` kernel, run it headless with
 
 ## 4. Video demonstration
 
-**▶ [Watch the demo video on YouTube](https://www.youtube.com/watch?v=CjmM2Otnamo)** (unlisted): a quick walkthrough of the system, starting it up with
-Docker and going through the dashboard and the Grafana monitoring dashboards.
+**▶ [Watch the demo video on YouTube](https://www.youtube.com/watch?v=CjmM2Otnamo)** (unlisted, 5 min 12 s). It shows:
+
+1. Starting the system's containers from a terminal with Docker Compose.
+2. The operator dashboard (Streamlit).
+3. Breaking it: a broken file uploaded on the dashboard's *Score a file* page is rejected by the scorer, and the
+   Grafana monitoring dashboard counts the rejected input and its reason.
+4. Prometheus showing every scrape target as up.
+
+The video does not show the backend logs or the scorer API. To see them yourself, follow section 3.2: the `curl` call
+to the scorer, the truncated sample file that gets rejected, and `docker compose logs -f scorer`. The
+deliberate-failure runs and the alerts they raised are logged in
+[`experiments/results/m5/tests/`](experiments/results/m5/tests) (section 6).
 
 ## 5. Deployment strategy
 
@@ -216,7 +227,7 @@ Docker and going through the dashboard and the Grafana monitoring dashboards.
 
 Design choices:
 
-- **Model delivery.** The trained model (43 MB) is downloaded from the public bucket while the scorer image is built
+- **Model delivery.** The trained model (45 MB) is downloaded from the public bucket while the scorer image is built
   and must match the bundle ID (a sha256) pinned in `configs/experiments.yaml`, so the image is self-contained and a
   wrong file stops the build.
 - **Hardening.** Every container runs with a read-only root filesystem (only `/tmp` and the named data volumes are
@@ -227,7 +238,8 @@ Design choices:
   `deploy/requirements-*.txt` pin every package to the versions in `uv.lock`.
 - **Measured.** From a clean clone (images and build cache removed) to the first dashboard page with data took
   343 s on an Apple M2 Pro ([`experiments/results/m5/tests/pr4_clean_clone.txt`](experiments/results/m5/tests/pr4_clean_clone.txt)).
-  On the 2016–17 test the system scored 5,101 regions with a p95 end-to-end latency of 21 ms per region
+  On the 2016–17 test the system scored 5,101 regions in 84 s. The p95 request round trip to the scorer was 18.9 ms
+  per region, and 21 ms per region end to end, including the replay driver
   ([`latency_throughput_final_test.json`](experiments/results/m5/tests/latency_throughput_final_test.json)).
 
 ## 6. Monitoring and metrics
@@ -257,7 +269,9 @@ The replay driver exports the replay clock and the five signals below, computed 
   training.
 - **S3** fired on 1,219 steps (43%). As tuned, it would cry wolf at solar minimum; its band needs retuning.
 - **S1** fired on 35 steps where the data itself has gaps (up to 120 h without a usable image).
-- **S2** and **S5** stayed quiet.
+- **S5** fired on 3 steps, all at warm-up: in the first three slots of the run, with only 4–12 requests in the
+  window, the p95 latency was 115–167 ms against the 100 ms limit. Its error check never fired.
+- **S2** stayed quiet.
 
 The deliberate-failure runs (a withheld batch, doubled field values, a stopped scorer) and the alerts each one
 raised are logged in [`experiments/results/m5/tests/`](experiments/results/m5/tests)
@@ -276,8 +290,8 @@ Everything is in [`documentation/`](documentation):
 
 ## 8. Version control practices
 
-- **History.** 31 commits from 5 October to 22 November 2026, one or more per project step, each with a message
-  saying what changed; this final cleanup was done on a branch and merged through a pull request.
+- **History.** Over 40 commits from 5 October to 8 December 2026, one or more per project step, each with a message
+  saying what changed; the final cleanup was done on a branch and merged through pull requests.
 - **Branching.** `main` is the working line. Larger steps ran in separate git worktrees on their own branches and
   were merged once finished (for example `worktree-step4-cutouts` and `worktree-step5-playground`). Short steps were
   committed straight to `main`.
@@ -292,9 +306,11 @@ Everything is in [`documentation/`](documentation):
 - **No secrets in git.** `.env` is gitignored, bucket writes use Google Application Default Credentials (no key
   files), and gitleaks found no leaks in the full history or in the images.
 
-**Help I received.** I designed the project and made the decisions, with feedback from the course instructor on
-the proposal and milestones. I used **Claude** (claude.ai) to discuss the design, to write the step-by-step plans
-and to draft the milestone documents, and **Claude Code** to write most of the implementation from those plans,
+**Help I received.** I designed the project and made the decisions, with feedback from the course instructor,
+Professor Andrea Ramirez-Salgado, on the proposal and milestones. A classmate, Muneeb Muhammad, peer-reviewed the
+system after the in-class demo on 1 December 2026; the final report discusses the three points the review raised.
+I used **Claude** (claude.ai) to discuss the design, to write the step-by-step plans and to draft the milestone
+documents, and **Claude Code** to write most of the implementation from those plans,
 under the rules in [`CLAUDE.md`](CLAUDE.md) (plan first, ask before any data export, commit or upload). The plans
 are kept in the history ([`documentation/README.md`](documentation/README.md)).
 
@@ -303,7 +319,7 @@ are kept in the history ([`documentation/README.md`](documentation/README.md)).
 | Template item | Why it is not here |
 | --- | --- |
 | `src/main.py` | The system is five services, so `compose.yaml` is the entry point (section 3) |
-| Trained model files in the repository | The model is 43 MB and lives in the public bucket, pinned by sha256; the scorer image downloads it at build time, and `uv run python -m solarsentinel.serve.fetch bundle` downloads it for local use. Direct link: [`models/solarsentinel-resnet18-pad-0101774eb973.pt`](https://storage.googleapis.com/solarsentinel_ai-systems-egn6216/models/solarsentinel-resnet18-pad-0101774eb973.pt) |
+| Trained model files in the repository | The model is 45 MB and lives in the public bucket, pinned by sha256; the scorer image downloads it at build time, and `uv run python -m solarsentinel.serve.fetch bundle` downloads it for local use. Direct link: [`models/solarsentinel-resnet18-pad-0101774eb973.pt`](https://storage.googleapis.com/solarsentinel_ai-systems-egn6216/models/solarsentinel-resnet18-pad-0101774eb973.pt) |
 | The full dataset | About 6 GB, in the public bucket (section "Data"); `samples/` holds three files for testing |
 | Kubernetes, multi-host orchestration | One machine and one user, so Compose is enough; the course brief advises against infrastructure added only to look sophisticated |
 | Cloud hosting (Cloud Run) | Planned as optional and not built: the time went into the final test and monitoring. The images are ready for it (they read `$PORT` and hold no credentials) |
@@ -330,7 +346,7 @@ are kept in the history ([`documentation/README.md`](documentation/README.md)).
 - **Images:** the SHARP radial-field (`Br`) cutout, padded to square and resized to 128 × 128.
 - **Size (`processed/v2/observations.parquet`):** 35,337 snapshots: 25,051 train (823 regions, 4.3% followed by a
   flare), 5,185 validation (172 regions, 4.0%), 5,101 test (183 regions, 1.5%). The model was trained on a stratified
-  sample of 3,117 training images, because downloading every image from JSOC was projected at about 26 hours.
+  sample of 3,117 training images, because downloading every image from JSOC was projected at about 25 hours.
 
 **Sources and licenses:**
 
